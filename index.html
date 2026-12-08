@@ -103,6 +103,12 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .gnote{color:var(--c);font-weight:700;font-size:12px;margin-bottom:8px}
 .gq{background:var(--b);color:var(--c);font-weight:700;border-radius:8px;padding:8px 10px;margin-top:4px;font-size:14px}
 .cnt{font-size:12px;font-weight:400;color:var(--mu);margin-left:6px}
+.nowb{background:#fff;border:1.5px solid var(--pk);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.nowb>b{color:var(--pk);display:block;margin-bottom:4px}
+.nowr{display:flex;gap:8px;align-items:flex-start;margin:4px 0}
+.nowr span{flex:0 0 auto;font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:var(--pk2);color:var(--pk)}
+.nowr.k-check{font-weight:700}.nowr.k-check span{background:var(--pk);color:#fff}
+.sch td{font-size:13px}.smo{width:76px;font-weight:700;color:var(--pk);white-space:nowrap}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
 </style>
 </head>
@@ -243,6 +249,23 @@ const GROW=[
   ['行動の決め方','例：「予約が押したら、まず次のお客様に待ち時間を伝える」「イライラしたら一度バックで深呼吸してから戻る」など、具体的な行動を1つ決める。'],
   ['チーフに向けて','店舗の空気が悪い時に「自分ができること」を考えさせる。<b>チーフは空気を作る側</b>、という役割意識を持たせる。'],
   ['できた状態','項目1〜5の判定欄がすべて○（パートナーへのヒアリングの結果も含めて判定）。']],q:'忙しい日、周りからどう見えてると思う？'}];
+// 昇格スケジュール（6月・12月昇格）
+const CYCLES=[{promo:6,steps:[[-7,'pick','候補者に挙げたい人材をピックアップし、本人の意思があれば「12月にチェックするよ」と伝える'],[-6,'check','チェックシート期間（1ヵ月間）'],[-5,'raise','候補者を挙げる'],[-4,'trial','トライアル（2月〜4月）'],[-3,'trial','トライアル（2月〜4月）'],[-2,'trial','トライアル（2月〜4月）'],[-1,'test','テスト・面接'],[0,'promo','昇格']]},
+ {promo:12,steps:[[-7,'pick','候補者に挙げたい人材をピックアップし、本人の意思があれば「6月にチェックするよ」と伝える'],[-6,'check','チェックシート期間（1ヵ月間）'],[-5,'raise','候補者を挙げる'],[-4,'trial','トライアル（8月〜10月）'],[-3,'trial','トライアル（8月〜10月）'],[-2,'trial','トライアル（8月〜10月）'],[-1,'test','テスト・面接'],[0,'promo','昇格']]}];
+function phasesNow(dt=new Date()){
+  const y=dt.getFullYear(),m=dt.getMonth()+1,out=[];
+  CYCLES.forEach(c=>c.steps.forEach(([off,kind,txt])=>{
+    // 今月がこのステップに当たる昇格年月を求める
+    let pm=m-off,py=y;while(pm>12){pm-=12;py++;}while(pm<1){pm+=12;py--;}
+    if(pm===c.promo)out.push({kind,txt,label:`${py}年${pm}月昇格`});
+  }));
+  return out;
+}
+function nowBanner(){
+  const ph=phasesNow(),m=new Date().getMonth()+1;
+  if(!ph.length)return '';
+  return `<div class="nowb"><b>今月（${m}月）の予定</b>${ph.map(p=>`<div class="nowr k-${p.kind}"><span>${p.label}</span>${p.txt}</div>`).join('')}</div>`;
+}
 function gsec(id,title,body,open){return `<details class="gd" ${open?'open':''} id="${id}"><summary>${title}</summary><div class="gb">${body}</div></details>`;}
 function renderGuide(){
   cur=null;topHeader();
@@ -266,8 +289,14 @@ function renderGuide(){
    ${GROW.map(g=>`<div class="sec ${g.cls}"><div class="hd"><span>${g.title}</span></div><div class="bd">${g.note?`<div class="gnote">${g.note}</div>`:''}
    ${g.rows.map(r=>`<div class="grow"><span class="gtag">${r[0]}</span><div>${r[1]}</div></div>`).join('')}
    <div class="gq">面談での問い：「${g.q}」</div></div></div>`).join('')}`;
+const sched=`<div class="gintro">昇格は年2回（<b>6月・12月</b>）。候補者を挙げる月の前の月（<b>6月・12月</b>）にチェックシートを1ヵ月間行う。</div>
+   ${[['6月昇格',[['11月','ピックアップ','候補者に挙げたい人材を選び、本人の意思があれば「12月にチェックするよ」と伝えておく'],['12月','チェックシート','評価シートで1ヵ月間チェック（訪店4回以上）'],['1月','候補者を挙げる','基準を満たした候補者を人事へ共有'],['2月〜4月','トライアル',''],['5月','テスト・面接',''],['6月','昇格','']]],
+      ['12月昇格',[['5月','ピックアップ','候補者に挙げたい人材を選び、本人の意思があれば「6月にチェックするよ」と伝えておく'],['6月','チェックシート','評価シートで1ヵ月間チェック（訪店4回以上）'],['7月','候補者を挙げる','基準を満たした候補者を人事へ共有'],['8月〜10月','トライアル',''],['11月','テスト・面接',''],['12月','昇格','']]]]
+     .map(([t,rows])=>`<div class="gh">${t}</div><table class="gt sch">${rows.map(r=>`<tr><td class="smo">${r[0]}</td><td><b>${r[1]}</b>${r[2]?`<br><span class="gs">${r[2]}</span>`:''}</td></tr>`).join('')}</table>`).join('')}`;
   app.innerHTML=`${hrTabs()}
-   ${gsec('g1','2級店長がチーフ候補者を挙げる流れ',flow,true)}
+   ${nowBanner()}
+   ${gsec('g0','昇格スケジュール（6月・12月）',sched,true)}
+   ${gsec('g1','2級店長がチーフ候補者を挙げる流れ',flow,false)}
    ${gsec('g2','判定のしかた（全項目共通）',judge,false)}
    ${gsec('g3','記入するときのルール',rules,false)}
    ${gsec('g4','項目別の伸ばし方',grow,false)}`;
@@ -287,6 +316,7 @@ function renderList(){
   const owners=[...new Map(list.map(d=>[d.owner_id,(d.owner_store?d.owner_store+'　':'')+(d.owner_name||'')])).entries()];
   const gs=groups().filter(g=>(filter==='all'||(filter==='hr'?g.sheets.some(d=>d.shared_to_hr):g.sheets.some(d=>result(d).ok)))&&(!ownerF||g.latest.owner_id===ownerF));
   app.innerHTML=`${hrTabs()}
+    ${nowBanner()}
     <div class="tabs">
     <button data-f="all" class="${filter==='all'?'on':''}">すべて</button>
     <button data-f="ok" class="${filter==='ok'?'on':''}">基準クリア</button>
