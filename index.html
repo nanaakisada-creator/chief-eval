@@ -76,6 +76,9 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .fs:disabled .mk,.fs:disabled .seg button{opacity:1;cursor:default}
 .fs:disabled input,.fs:disabled textarea{background:#faf8f9;color:var(--tx)}
 .login{max-width:420px;margin:30px auto}
+.codeln{margin-top:6px;font-size:13px}
+.codebtn{background:#f1eef0;color:var(--mu);padding:4px 10px;font-size:13px;border-radius:8px}
+.codebtn.on{background:var(--pk2);color:var(--pk);font-weight:700;letter-spacing:.12em;font-size:15px}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
 </style>
 </head>
@@ -247,12 +250,14 @@ async function renderUsers(msg){
    ${users.map(u=>`<div class="item" style="cursor:default">
      <div class="nm">${esc(u.name)} ${u.role==='hr'?'<span class="chip">人事</span>':''} ${u.active?'':'<span class="chip ng">停止中</span>'}</div>
      <div class="meta">${esc(u.store||'')}${u.role==='manager'?`　シート ${u.sheets}件`:''}</div>
+     <div class="codeln">コード：${u.code?`<button class="codebtn" data-code="${esc(u.code)}">タップで表示</button>`:'<span class="meta">再発行すると表示されます</span>'}</div>
      ${u.id===me.id?'<div class="meta">（ログイン中のアカウント）</div>':`<div class="chips" style="margin-top:8px">
        <button class="bg" data-reissue="${u.id}" data-n="${esc(u.name)}">コード再発行</button>
        <button class="bg" data-act="${u.id}" data-v="${u.active?'0':'1'}">${u.active?'停止する':'再開する'}</button></div>`}
    </div>`).join('')}`;
   bindHrTabs();
-  const show=(n,c)=>renderUsers(`<div class="res ok">${esc(n)}さんのコード：<span style="font-size:22px;letter-spacing:.15em;display:block;margin-top:4px">${esc(c)}</span><small>この画面を離れると再表示できません。本人に伝えてください（忘れた時は再発行）。2級店長は自分でコードを変えられません。</small></div>`);
+  app.querySelectorAll('.codebtn').forEach(b=>b.onclick=()=>{const on=b.classList.toggle('on');b.textContent=on?b.dataset.code:'タップで表示';});
+  const show=(n,c)=>renderUsers(`<div class="res ok">${esc(n)}さんのコード：<span style="font-size:22px;letter-spacing:.15em;display:block;margin-top:4px">${esc(c)}</span><small>本人に伝えてください。コードは下の一覧の「タップで表示」でいつでも確認できます。2級店長は自分でコードを変えられません。</small></div>`);
   document.getElementById('nu_go').onclick=async()=>{
     const n=document.getElementById('nu_name').value.trim();if(!n){alert('名前を入力してください');return;}
     try{const c=await rpc('eval_issue_code',{p_user_id:null,p_name:n,p_store:document.getElementById('nu_store').value,p_role:document.getElementById('nu_role').value,p_custom:document.getElementById('nu_code').value.trim()||null});show(n,c);}catch(e){alert(e.message);}};
