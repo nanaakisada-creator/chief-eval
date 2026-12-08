@@ -113,6 +113,8 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 <script>
 const SB = supabase.createClient('https://pklnnihgqjbkytdfgvwr.supabase.co','sb_publishable_IqjrimJcx3OFwJ_teGddxg_Y2JBGBfB');
 const N = 4;
+const FN_URL='https://pklnnihgqjbkytdfgvwr.supabase.co/functions/v1/chief-eval-notify';
+const ANON_JWT='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBrbG5uaWhncWpia3l0ZGZndndyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNTM4MjEsImV4cCI6MjA5NjcyOTgyMX0.GYDAriZX2ZVERt1HuexRGzLbwgayoKZwvfXdhZBNw5o';
 const HEARING = ['s2_7','s3_3','s3_4']; // ヒアリングで判定してよい項目
 
 const SECS = [
@@ -377,7 +379,7 @@ function openSheet(d){
   ['marks','holds','numbers','memos'].forEach(k=>cur[k]=cur[k]||{});
   cur.visit_dates=cur.visit_dates||Array(N).fill('');
   hdr.innerHTML=`<button class="bt" id="back">‹ 一覧</button><h1>${esc(cur.candidate_name)}</h1><span class="save" id="sv">${ro()?'閲覧のみ':'保存済み'}</span>`;
-  document.getElementById('back').onclick=async()=>{const k=keyOf(cur);await flush();await reloadData();renderCandidate(k);};
+  document.getElementById('back').onclick=async()=>{const k=keyOf(cur);await flush();notifyHr();await reloadData();renderCandidate(k);};
   renderSheet(); window.scrollTo(0,0);
 }
 function markCell(key,i){
@@ -471,7 +473,17 @@ function bind(){
     clearTimeout(saveTimer);saveTimer=null;
     try{const k=keyOf(cur);await rpc('eval_delete',{p_id:cur.id});await reloadData();groups().some(g=>g.key===k)?renderCandidate(k):renderList();}catch(e){alert('削除に失敗しました：'+e.message);}};
 }
-function queue(){if(ro())return;document.getElementById('sv').textContent='保存中…';clearTimeout(saveTimer);saveTimer=setTimeout(flush,700);}
+function queue(){if(ro())return;if(cur)cur._dirty=true;document.getElementById('sv').textContent='保存中…';clearTimeout(saveTimer);saveTimer=setTimeout(flush,700);}
+function notifySummary(d){
+  const r=result(d);
+  return SECS.map(s=>{const c=secSummary(d,s);return `${s.title.slice(0,1)} ○${c['○']} △${c['△']} ×${c['×']} －${c['－']}`;}).join('　')+'\n'+(r.ok?'基準：クリア':'基準：未達');
+}
+function notifyHr(){
+  if(ro()||!cur||!cur._dirty)return;
+  cur._dirty=false;
+  try{fetch(FN_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','apikey':ANON_JWT,'Authorization':'Bearer '+ANON_JWT},
+    body:JSON.stringify({code,sheet_id:cur.id,summary:notifySummary(cur)})}).catch(()=>{});}catch(e){}
+}
 async function flush(){
   if(!cur||!saveTimer||ro())return;clearTimeout(saveTimer);saveTimer=null;
   const p={period:cur.period,candidate_name:cur.candidate_name,store:cur.store,evaluator:cur.evaluator,visit_dates:cur.visit_dates,marks:cur.marks,holds:cur.holds,
@@ -480,6 +492,7 @@ async function flush(){
   const sv=document.getElementById('sv');if(sv)sv.textContent=err?'保存できませんでした':'保存済み';
   if(err)alert('保存に失敗しました：'+err.message);
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cur&&!ro()){flush().then(notifyHr);}});
 window.addEventListener('beforeunload',e=>{if(saveTimer){flush();e.preventDefault();}});
 const saved=lsGet(); saved?login(saved,true):renderLogin();
 </script>
