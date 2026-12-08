@@ -79,6 +79,29 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .codeln{margin-top:6px;font-size:13px}
 .codebtn{background:#f1eef0;color:var(--mu);padding:4px 10px;font-size:13px;border-radius:8px}
 .codebtn.on{background:var(--pk2);color:var(--pk);font-weight:700;letter-spacing:.12em;font-size:15px}
+.gd{background:#fff;border:1px solid var(--ln);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.gd>summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:700;border-left:4px solid var(--pk);display:flex;align-items:center}
+.gd>summary::-webkit-details-marker{display:none}
+.gd>summary::after{content:"＋";margin-left:auto;color:var(--pk)}
+.gd[open]>summary::after{content:"－"}
+.gb{padding:0 14px 14px;font-size:14px}
+.gb ul{margin:4px 0 8px;padding-left:18px}.gb li{margin:3px 0}
+.gflow{margin:4px 0;padding-left:0;list-style:none;counter-reset:s}
+.gflow li{counter-increment:s;background:var(--pk2);border-radius:10px;padding:8px 10px 8px 40px;margin-bottom:8px;position:relative;font-weight:700}
+.gflow li::before{content:counter(s);position:absolute;left:10px;top:50%;transform:translateY(-50%);width:22px;height:22px;border-radius:11px;background:var(--pk);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+.gflow li:not(:last-child)::after{content:"▼";position:absolute;left:16px;bottom:-11px;font-size:8px;color:var(--pk)}
+.glead{text-align:center;font-weight:700;margin:6px 0 10px}.glead b{color:var(--pk)}
+.gh{color:var(--pk);font-weight:700;margin:12px 0 4px}
+.gs{font-size:12px;color:var(--mu);font-weight:400}
+.gt{width:100%;border-collapse:collapse}.gt td{border:1px solid var(--ln);padding:6px 8px;vertical-align:top}
+.gm{width:34px;text-align:center;font-weight:700;color:var(--pk);font-size:17px}
+.gex{background:var(--pk2);border-radius:10px;padding:8px 10px;margin-top:10px;font-size:13px}
+.gcrit{border:1.5px solid var(--pk);border-radius:10px;padding:10px;margin-top:12px}.gcrit b{color:var(--pk)}
+.gintro{background:var(--pk2);border-radius:10px;padding:8px 10px;margin:4px 0 12px}
+.grow{display:flex;gap:10px;margin-bottom:8px;font-size:14px}.grow>div{flex:1}
+.gtag{flex:0 0 92px;background:var(--b);color:var(--c);font-weight:700;font-size:12px;border-radius:6px;text-align:center;padding:2px 0;align-self:flex-start}
+.gnote{color:var(--c);font-weight:700;font-size:12px;margin-bottom:8px}
+.gq{background:var(--b);color:var(--c);font-weight:700;border-radius:8px;padding:8px 10px;margin-top:4px;font-size:14px}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
 </style>
 </head>
@@ -195,8 +218,57 @@ async function loadList(){
   try{list=await rpc('eval_list',{});}catch(e){app.innerHTML=`<div class="err">読み込みに失敗しました：${esc(e.message)}</div>`;return;}
   renderList();
 }
-function hrTabs(){return ro()?`<div class="tabs"><button data-t="list" class="${tab==='list'?'on':''}">候補者一覧</button><button data-t="users" class="${tab==='users'?'on':''}">コード管理</button></div>`:'';}
-function bindHrTabs(){app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;tab==='users'?renderUsers():renderList();});}
+function hrTabs(){return `<div class="tabs"><button data-t="list" class="${tab==='list'?'on':''}">${ro()?'候補者一覧':'評価シート'}</button>${ro()?`<button data-t="users" class="${tab==='users'?'on':''}">コード管理</button>`:''}<button data-t="guide" class="${tab==='guide'?'on':''}">育成ガイド</button></div>`;}
+function bindHrTabs(){app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;tab==='users'?renderUsers():tab==='guide'?renderGuide():renderList();});}
+
+// ---- 育成ガイド ----
+const GUIDE_STEPS=['立候補者・推薦者を絞る','人事へ共有','候補者を育成（訪店'+N+'回以上で評価）','基準を満たした候補者を人事へ共有','トライアル期間スタート','昇格できそうな場合は昇格月の1ヵ月前までに報告','チーフ昇格'];
+const GROW=[
+ {cls:'t',title:'① 整理整頓・清掃',rows:[
+  ['伸ばし方','「きれいにして」ではなく、<b>「なぜ必要か」</b>（衛生・お客様の目線・作業効率）を本人の言葉で説明させる。お客様の席に座って店内を見る体験も効果あり。'],
+  ['行動の決め方','例：「施術後、次のお客様を呼ぶ前に必ずダストを払う」のように、いつ・何をするかまで決める。'],
+  ['チーフに向けて','開店前・閉店後のチェックリストを使い、パートナーへの<b>声かけ役を任せる</b>。'],
+  ['できた状態','チェック項目1〜6の判定欄が、すべて○。']],q:'お客様が最初に目にする場所ってどこだと思う？'},
+ {cls:'o',title:'② 「またこの人に」と思われる接客',rows:[
+  ['伸ばし方','愛想・笑顔は「性格」ではなく<b>「行動」として分解</b>して伝える（例：目を見て挨拶、名前を呼ぶ、施術後に一言添える）。'],
+  ['行動の決め方','チェック項目1〜5から1つ選び、「今月は全員のお見送りで名前を呼ぶ」など回数で決める。指名数・リピート率の変化を翌月の面談で一緒に確認する。'],
+  ['チーフに向けて','自分が意識している接客のコツを、ミーティングなどで<b>パートナーに共有</b>してもらう。'],
+  ['できた状態','項目1〜5・7〜9の判定欄がすべて○、かつ6（数字）の判定が○。']],q:'リピートしてくれてるお客様、なんで戻ってきてくれてると思う？'},
+ {cls:'p',title:'③ 感情のコントロール',note:'※ 一番デリケートな項目。指摘より「振り返り」で。根拠メモの事実（いつ・何があったか）をもとに話し、人柄の評価はしない。',rows:[
+  ['伸ばし方','イライラしやすい場面（忙しい時、予約が押した時など）を<b>本人に挙げさせて</b>、その時どうするかを<b>一緒に決める</b>。'],
+  ['行動の決め方','例：「予約が押したら、まず次のお客様に待ち時間を伝える」「イライラしたら一度バックで深呼吸してから戻る」など、具体的な行動を1つ決める。'],
+  ['チーフに向けて','店舗の空気が悪い時に「自分ができること」を考えさせる。<b>チーフは空気を作る側</b>、という役割意識を持たせる。'],
+  ['できた状態','項目1〜5の判定欄がすべて○（パートナーへのヒアリングの結果も含めて判定）。']],q:'忙しい日、周りからどう見えてると思う？'}];
+function gsec(id,title,body,open){return `<details class="gd" ${open?'open':''} id="${id}"><summary>${title}</summary><div class="gb">${body}</div></details>`;}
+function renderGuide(){
+  cur=null;topHeader();
+  const flow=`<ol class="gflow">${GUIDE_STEPS.map(t=>`<li>${t}</li>`).join('')}</ol>`;
+  const judge=`<div class="glead">「印象」ではなく<b>「見た事実」</b>で判定する</div>
+   <div class="gh">STEP 1　訪店ごとに記入する（1回目〜${N}回目の欄）</div>
+   <table class="gt"><tr><td class="gm">○</td><td>その回に見た場面で、すべてできていた</td></tr><tr><td class="gm">×</td><td>その回に、1回でもできていない場面があった</td></tr><tr><td class="gm">－</td><td>その回は見る場面がなかった</td></tr></table>
+   <div class="gh">STEP 2　${N}回分をまとめて「判定」欄に記入する<span class="gs">（アプリでは自動）</span></div>
+   <table class="gt"><tr><td class="gm">○</td><td>見られた回がすべて○（2回以上見られていること）<br><span class="gs">例：○○○○／○○－○</span></td></tr>
+   <tr><td class="gm">△</td><td>○の回と×の回がある<br><span class="gs">例：○×○○／××○－</span></td></tr>
+   <tr><td class="gm">×</td><td>見られた回がすべて×<br><span class="gs">例：××××／××－×</span></td></tr>
+   <tr><td class="gm">－</td><td>見られた回が1回以下 → 追加で訪店して確認する<br><span class="gs">例：－－○－／－－－－</span></td></tr></table>
+   <div class="gex"><b>記入例（①の4）</b>　1回目○・2回目×・3回目○・4回目○ → 判定「△」<br>根拠メモ：11/12 14時 ダストが残ったまま次のお客様を案内した</div>`;
+  const rules=`<div class="gh">訪店の組み方</div><ul><li>1ヵ月以内に${N}回以上訪店する</li><li>うち1回以上は、事前に知らせない訪店にする</li><li>うち1回以上は、忙しい時間帯（土日・夕方など）に訪店する</li></ul>
+   <div class="gh">1回の訪店での見方</div><ul><li>入店直後：声をかける前にデスク周り・店内を見る（①）</li><li>営業中：接客・予約の合間・パートナー同士のやり取り（①②③）</li><li>営業後：片付け、パートナーへのヒアリング</li><li>チェック表と根拠メモは<b>その日のうち</b>に記入する</li></ul>
+   <div class="gh">迷った時のルール</div><ul><li>店長や支援部が見ている時だけできている様子がある → その回は×にして、根拠メモに書く</li><li>お客様対応で手が離せない・突発的なトラブル対応中だった → その場面は数えない（－）</li><li>自分の観察とパートナーの声が食い違う → 判定は保留（－扱い）にして、次回その項目を重点的に見る（アプリの「保留」にチェック）</li><li>前回から大きく改善した場合も、判定は${N}回分の事実でつける（気持ちで○にしない）</li></ul>
+   <div class="gh">パートナーへのヒアリング</div><ul><li>${N}回の訪店のうち<b>1回以上</b>行う（${N}回目までに必ず）</li><li>本人がいない場で、<b>2名以上</b>に1人ずつ聞く</li><li>ヒアリングで判定する項目（②7、③3・③4）は、2名以上から聞けていれば、見られた回が1回でも判定してよい（アプリの「ヒアリング済み」にチェック）</li><li>「良い？悪い？」ではなく、場面を聞く<br>例：「忙しい時、〇〇さんってどんな感じ？」「最近〇〇さんに相談したことある？」</li><li>誰が何を言ったかは本人に伝えない</li></ul>
+   <div class="gh">根拠メモの書き方</div><ul><li>○・×・△をつけた項目は「いつ・どの場面で・何をしていたか」を1行で</li><li>評価の言葉ではなく、行動を書く</li><li><span style="color:var(--ok);font-weight:700">良い書き方</span>：11/5 15時 予約が押した時、ため息をついて道具を強く置いた</li><li><span style="color:var(--ng);font-weight:700">悪い書き方</span>：11/5 イライラしていた</li></ul>
+   <div class="gcrit"><b>候補者に挙げる基準</b><br>3分野の「判定」欄で、×が0、△は各分野1つまで、－（未確認）が0。②の6（数字）も満たしていること。人事への共有時は、このシートと根拠メモを添える。</div>`;
+  const grow=`<div class="gintro">面談では「できていない項目」を1つだけ選び、次回訪店までの行動を1つ決める。次回訪店時にチェック表で○になったかを確認する。</div>
+   ${GROW.map(g=>`<div class="sec ${g.cls}"><div class="hd"><span>${g.title}</span></div><div class="bd">${g.note?`<div class="gnote">${g.note}</div>`:''}
+   ${g.rows.map(r=>`<div class="grow"><span class="gtag">${r[0]}</span><div>${r[1]}</div></div>`).join('')}
+   <div class="gq">面談での問い：「${g.q}」</div></div></div>`).join('')}`;
+  app.innerHTML=`${hrTabs()}
+   ${gsec('g1','2級店長がチーフ候補者を挙げる流れ',flow,true)}
+   ${gsec('g2','判定のしかた（全項目共通）',judge,false)}
+   ${gsec('g3','記入するときのルール',rules,false)}
+   ${gsec('g4','項目別の伸ばし方',grow,false)}`;
+  bindHrTabs();
+}
 function renderList(){
   cur=null;topHeader();
   const owners=[...new Map(list.map(d=>[d.owner_id,(d.owner_store?d.owner_store+'　':'')+(d.owner_name||'')])).entries()];
