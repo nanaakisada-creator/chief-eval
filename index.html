@@ -110,6 +110,7 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .nowr.k-check{font-weight:700}.nowr.k-check span{background:var(--pk);color:#fff}
 .sch td{font-size:13px}.smo{width:76px;font-weight:700;color:var(--pk);white-space:nowrap}
 .gown{background:#fff6e5;border-radius:8px;padding:6px 9px;margin:2px 0 4px;font-size:13px;font-weight:700;color:#9a6a12}
+.rv{display:block;font-size:12px;font-weight:700;margin-top:4px;border-radius:6px;padding:4px 8px}.rv.ok{background:#e5f4ee;color:var(--ok)}.rv.ng{background:#fbeceb;color:var(--ng)}.rv.mu{background:#f6f4f5;color:var(--mu);font-weight:400}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
 </style>
 </head>
@@ -242,7 +243,7 @@ const GROW=[
   ['できた状態','チェック項目1〜6の判定欄が、すべて○。']],q:'お客様が最初に目にする場所ってどこだと思う？'},
  {cls:'o',title:'② 「またこの人に」と思われる接客',rows:[
   ['伸ばし方','愛想・笑顔は「性格」ではなく<b>「行動」として分解</b>して伝える（例：目を見て挨拶、名前を呼ぶ、施術後に一言添える）。'],
-  ['行動の決め方','チェック項目1〜5から1つ選び、「今月は全員のお見送りで名前を呼ぶ」など回数で決める。指名数・リピート率の変化を翌月の面談で一緒に確認する。'],
+  ['行動の決め方','チェック項目1〜5から1つ選び、「今月は全員のお見送りで名前を呼ぶ」など回数で決める。チェックイン率・フィルイン率の変化を翌月の面談で一緒に確認する。'],
   ['チーフに向けて','自分が意識している接客のコツを、ミーティングなどで<b>パートナーに共有</b>してもらう。'],
   ['できた状態','項目1〜5・7〜9の判定欄がすべて○、かつ6（数字）の判定が○。']],q:'リピートしてくれてるお客様、なんで戻ってきてくれてると思う？'},
  {cls:'p',title:'③ 感情のコントロール',note:'※ 一番デリケートな項目。指摘より「振り返り」で。根拠メモの事実（いつ・何があったか）をもとに話し、人柄の評価はしない。',rows:[
@@ -468,13 +469,20 @@ function resHtml(r){
   return r.ok?'候補者に挙げる基準をクリアしています<small>3分野で×が0・△は各分野1つまで・－が0、②6も○</small>'
     :`まだ基準を満たしていません<small>${r.reasons.map(esc).join('／')}</small>`;
 }
+function rateAvg(n,k){const v=[1,2,3].map(i=>parseFloat(String(n[k+i]??'').replace('%','')));return v.every(x=>!isNaN(x))?Math.round((v[0]+v[1]+v[2])/3*10)/10:null;}
+function rateVerdict(n,k){const a=rateAvg(n,k),st=parseFloat(String(n[k+'_store']??'').replace('%',''));
+  if(a===null)return `<span class="rv mu">3ヵ月分を入れると平均が出ます</span>`;
+  if(isNaN(st))return `<span class="rv mu">平均 ${a}%（店舗平均を入れてください）</span>`;
+  return a>st?`<span class="rv ok">平均 ${a}% ＞ 店舗平均 ${st}%　上回っている</span>`:`<span class="rv ng">平均 ${a}% ≦ 店舗平均 ${st}%　上回っていない</span>`;}
+function rateBlock(n,k,label){return `<div class="rb"><div class="sub" style="margin-top:8px">${label}（%）</div><div class="row" style="grid-template-columns:repeat(4,1fr)">
+  ${[1,2,3].map(i=>`<div><label class="f">${i}ヵ月目</label><input inputmode="decimal" data-n="${k}${i}" value="${esc(n[k+i])}"></div>`).join('')}
+  <div><label class="f">店舗平均</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div></div>
+  <div id="rv_${k}">${rateVerdict(n,k)}</div></div>`;}
 function numHtml(n){
-  return `<div class="q num"><div class="t"><b>6</b>数字で確認（直近3ヵ月）：指名数・リピート率が店舗平均以上／口コミ・アンケートに本人への良いコメントがあり、本人に原因がある悪いコメントがない</div>
-  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。店舗平均は人事から受け取る。悪いコメントは件数でなく内容で判断し、本人の言葉遣い・態度・施術への不満なら×、待ち時間・設備・料金など本人以外が原因のものは含めない。</details>
-  <div class="row">
-    <div><label class="f">指名（件）</label><input inputmode="numeric" data-n="shimei" value="${esc(n.shimei)}"></div>
-    <div><label class="f">リピート率（%）</label><input inputmode="decimal" data-n="repeat" value="${esc(n.repeat)}"></div>
-    <div><label class="f">店舗平均（%）</label><input inputmode="decimal" data-n="avg" value="${esc(n.avg)}"></div>
+  return `<div class="q num"><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、店舗平均を上回っている／口コミ・アンケートに本人への良いコメントがあり、本人に原因がある悪いコメントがない</div>
+  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。チェックイン率・フィルイン率は3ヵ月分を足して3で割って平均を出し、人事から受け取る店舗平均を上回っているかを見る。悪いコメントは件数でなく内容で判断し、本人の言葉遣い・態度・施術への不満なら×、待ち時間・設備・料金など本人以外が原因のものは含めない。</details>
+  ${rateBlock(n,'ci','チェックイン率')}${rateBlock(n,'fi','フィルイン率')}
+  <div class="row" style="grid-template-columns:1fr 1fr">
     <div><label class="f">口コミ 良い（件）</label><input inputmode="numeric" data-n="good" value="${esc(n.good)}"></div>
     <div><label class="f">口コミ 悪い（件）</label><input inputmode="numeric" data-n="bad" value="${esc(n.bad)}"></div>
   </div>
@@ -496,7 +504,7 @@ function bind(){
   app.querySelectorAll('[data-f]').forEach(i=>i.oninput=()=>{cur[i.dataset.f]=i.value;queue();});
   app.querySelectorAll('[data-v]').forEach(i=>i.onchange=()=>{cur.visit_dates[+i.dataset.v]=i.value;queue();});
   app.querySelectorAll('[data-m]').forEach(i=>i.oninput=()=>{cur.memos[i.dataset.m]=i.value;queue();});
-  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;queue();});
+  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);});queue();});
   app.querySelectorAll('[data-nj]').forEach(b=>b.onclick=()=>{cur.numbers.judge=cur.numbers.judge===b.dataset.nj?'':b.dataset.nj;
     app.querySelectorAll('[data-nj]').forEach(x=>x.classList.toggle('on',x.dataset.nj===cur.numbers.judge));refresh();queue();});
   document.getElementById('hear').onchange=e=>{cur.hearing_done=e.target.checked;refresh();queue();};
