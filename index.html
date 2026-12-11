@@ -480,11 +480,11 @@ function resHtml(r){
 function rateAvg(n,k){const v=[1,2,3].map(i=>parseFloat(String(n[k+i]??'').replace('%','')));return v.every(x=>!isNaN(x))?Math.round((v[0]+v[1]+v[2])/3*10)/10:null;}
 function rateVerdict(n,k){const a=rateAvg(n,k),st=parseFloat(String(n[k+'_store']??'').replace('%',''));
   if(a===null||isNaN(st))return '';
-  return a>st?`<span class="rv ok">平均 ${a}% ＞ 店舗平均 ${st}%　上回っている</span>`:`<span class="rv ng">平均 ${a}% ≦ 店舗平均 ${st}%　上回っていない</span>`;}
+  return a>st?`<span class="rv ok">平均 ${a}% ＞ 基準値 ${st}%　上回っている</span>`:`<span class="rv ng">平均 ${a}% ≦ 基準値 ${st}%　上回っていない</span>`;}
 function rateBlock(n,k,label){return `<div class="rb"><div class="sub" style="margin-top:8px">${label}（%）</div><div class="row" style="grid-template-columns:repeat(5,1fr)">
   ${[1,2,3].map(i=>`<div><label class="f">${i}ヵ月目</label><input inputmode="decimal" data-n="${k}${i}" value="${esc(n[k+i])}"></div>`).join('')}
   <div><label class="f">3ヵ月平均</label><input class="auto" id="avg_${k}" readonly tabindex="-1" value="${rateAvg(n,k)??''}" placeholder="自動"></div>
-  <div><label class="f">店舗平均</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div></div>
+  <div><label class="f">基準値</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div></div>
   <div id="rv_${k}">${rateVerdict(n,k)}</div></div>`;}
 function rateStore(n,k){const v=parseFloat(String(n[k+'_store']??'').replace('%',''));return isNaN(v)?null:v;}
 function numJudge(n){
@@ -495,8 +495,8 @@ function numJudge(n){
 function numJudgeHtml(n){const j=numJudge(n);
   return `<div class="nj ${j==='○'?'ok':j==='×'?'ng':''}" id="nj">判定（自動）：<b>${j||'－'}</b>${j?'':''}</div>`;}
 function numHtml(n){
-  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、どちらも店舗平均を上回っている</div>
-  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。3ヵ月分を入れると、足して3で割った平均が自動で出て、店舗平均を上回っているかが自動で判定されます。</details>
+  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、どちらも基準値を上回っている</div>
+  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。3ヵ月分を入れると、足して3で割った平均が自動で出て、基準値を上回っているかが自動で判定されます。</details>
   ${rateBlock(n,'ci','チェックイン率')}${rateBlock(n,'fi','フィルイン率')}
   ${numJudgeHtml(n)}</div>`;
 }
