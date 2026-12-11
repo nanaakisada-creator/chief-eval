@@ -115,6 +115,7 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .nowr.k-check{font-weight:700}.nowr.k-check span{background:var(--pk);color:#fff}
 .sch td{font-size:13px}.smo{width:76px;font-weight:700;color:var(--pk);white-space:nowrap}
 .gown{background:#fff6e5;border-radius:8px;padding:6px 9px;margin:2px 0 4px;font-size:13px;font-weight:700;color:#9a6a12}
+.nj{margin-top:10px;border-radius:8px;padding:8px 10px;background:#f6f4f5;color:var(--mu);font-size:13px}.nj b{font-size:18px;margin-left:2px}.nj span{font-size:11px}.nj.ok{background:#e5f4ee;color:var(--ok)}.nj.ng{background:#fbeceb;color:var(--ng)}
 .rv{display:block;font-size:12px;font-weight:700;margin-top:4px;border-radius:6px;padding:4px 8px}.rv.ok{background:#e5f4ee;color:var(--ok)}.rv.ng{background:#fbeceb;color:var(--ng)}.rv.mu{background:#f6f4f5;color:var(--mu);font-weight:400}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
 </style>
@@ -190,7 +191,7 @@ function result(d){
     if(c['△']>1) reasons.push(`${s.title.slice(0,1)} △が${c['△']}つ`);
     if(c['－']) reasons.push(`${s.title.slice(0,1)} 未確認が${c['－']}つ`);
   });
-  if(d.numbers?.judge!=='○') reasons.push(d.numbers?.judge==='×'?'②6（数字）が×':'②6（数字）が未判定');
+  {const nj=numJudge(d.numbers||{});if(nj!=='○') reasons.push(nj==='×'?'②6（数字）が×':'②6（数字）が未入力');}
   return {ok:reasons.length===0,reasons};
 }
 
@@ -484,15 +485,19 @@ function rateBlock(n,k,label){return `<div class="rb"><div class="sub" style="ma
   ${[1,2,3].map(i=>`<div><label class="f">${i}ヵ月目</label><input inputmode="decimal" data-n="${k}${i}" value="${esc(n[k+i])}"></div>`).join('')}
   <div><label class="f">店舗平均</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div></div>
   <div id="rv_${k}">${rateVerdict(n,k)}</div></div>`;}
+function rateStore(n,k){const v=parseFloat(String(n[k+'_store']??'').replace('%',''));return isNaN(v)?null:v;}
+function numJudge(n){
+  const r=['ci','fi'].map(k=>{const a=rateAvg(n,k),st=rateStore(n,k);return a===null||st===null?null:a>st;});
+  if(r.includes(null))return '';
+  return r.every(Boolean)?'○':'×';
+}
+function numJudgeHtml(n){const j=numJudge(n);
+  return `<div class="nj ${j==='○'?'ok':j==='×'?'ng':''}" id="nj">判定（自動）：<b>${j||'－'}</b>${j?'':'<span>　チェックイン率・フィルイン率の3ヵ月分と店舗平均を入れると自動で判定されます</span>'}</div>`;}
 function numHtml(n){
-  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、店舗平均を上回っている／口コミ・アンケートに本人への良いコメントがあり、本人に原因がある悪いコメントがない</div>
-  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。チェックイン率・フィルイン率は3ヵ月分を足して3で割って平均を出し、人事から受け取る店舗平均を上回っているかを見る。悪いコメントは件数でなく内容で判断し、本人の言葉遣い・態度・施術への不満なら×、待ち時間・設備・料金など本人以外が原因のものは含めない。</details>
+  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、どちらも店舗平均を上回っている</div>
+  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。3ヵ月分を入れると、足して3で割った平均が自動で出て、店舗平均を上回っているかが自動で判定されます。</details>
   ${rateBlock(n,'ci','チェックイン率')}${rateBlock(n,'fi','フィルイン率')}
-  <div class="row" style="grid-template-columns:1fr 1fr">
-    <div><label class="f">口コミ 良い（件）</label><input inputmode="numeric" data-n="good" value="${esc(n.good)}"></div>
-    <div><label class="f">口コミ 悪い（件）</label><input inputmode="numeric" data-n="bad" value="${esc(n.bad)}"></div>
-  </div>
-  <div class="seg"><button data-nj="○" class="${n.judge==='○'?'on':''}">○</button><button data-nj="×" class="${n.judge==='×'?'on':''}">×</button></div></div>`;
+  ${numJudgeHtml(n)}</div>`;
 }
 function refresh(){
   SECS.forEach(s=>{const c=secSummary(cur,s);document.getElementById('sum_'+s.k).textContent=`○${c['○']} △${c['△']} ×${c['×']} －${c['－']}`;
@@ -520,9 +525,8 @@ function bind(){
 }
 let hrTimer=null;
 function bindHr(){
-  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);});hrQueue();});
-  app.querySelectorAll('[data-nj]').forEach(b=>b.onclick=()=>{cur.numbers.judge=cur.numbers.judge===b.dataset.nj?'':b.dataset.nj;
-    app.querySelectorAll('[data-nj]').forEach(x=>x.classList.toggle('on',x.dataset.nj===cur.numbers.judge));refresh();hrQueue();});
+  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);});
+    cur.numbers.judge=numJudge(cur.numbers);document.getElementById('nj').outerHTML=numJudgeHtml(cur.numbers);refresh();hrQueue();});
 }
 function hrQueue(){document.getElementById('sv').textContent='保存中…';clearTimeout(hrTimer);hrTimer=setTimeout(hrFlush,700);}
 async function hrFlush(){
