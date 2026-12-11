@@ -115,6 +115,7 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .nowr.k-check{font-weight:700}.nowr.k-check span{background:var(--pk);color:#fff}
 .sch td{font-size:13px}.smo{width:76px;font-weight:700;color:var(--pk);white-space:nowrap}
 .gown{background:#fff6e5;border-radius:8px;padding:6px 9px;margin:2px 0 4px;font-size:13px;font-weight:700;color:#9a6a12}
+.fs input.auto,.fs input.auto:disabled{background:#eef6f2;color:var(--ok);font-weight:700;border-style:dashed}
 .nj{margin-top:10px;border-radius:8px;padding:8px 10px;background:#f6f4f5;color:var(--mu);font-size:13px}.nj b{font-size:18px;margin-left:2px}.nj span{font-size:11px}.nj.ok{background:#e5f4ee;color:var(--ok)}.nj.ng{background:#fbeceb;color:var(--ng)}
 .rv{display:block;font-size:12px;font-weight:700;margin-top:4px;border-radius:6px;padding:4px 8px}.rv.ok{background:#e5f4ee;color:var(--ok)}.rv.ng{background:#fbeceb;color:var(--ng)}.rv.mu{background:#f6f4f5;color:var(--mu);font-weight:400}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
@@ -478,11 +479,11 @@ function resHtml(r){
 }
 function rateAvg(n,k){const v=[1,2,3].map(i=>parseFloat(String(n[k+i]??'').replace('%','')));return v.every(x=>!isNaN(x))?Math.round((v[0]+v[1]+v[2])/3*10)/10:null;}
 function rateVerdict(n,k){const a=rateAvg(n,k),st=parseFloat(String(n[k+'_store']??'').replace('%',''));
-  if(a===null)return `<span class="rv mu">3ヵ月分を入れると平均が出ます</span>`;
-  if(isNaN(st))return `<span class="rv mu">平均 ${a}%（店舗平均を入れてください）</span>`;
+  if(a===null||isNaN(st))return '';
   return a>st?`<span class="rv ok">平均 ${a}% ＞ 店舗平均 ${st}%　上回っている</span>`:`<span class="rv ng">平均 ${a}% ≦ 店舗平均 ${st}%　上回っていない</span>`;}
-function rateBlock(n,k,label){return `<div class="rb"><div class="sub" style="margin-top:8px">${label}（%）</div><div class="row" style="grid-template-columns:repeat(4,1fr)">
+function rateBlock(n,k,label){return `<div class="rb"><div class="sub" style="margin-top:8px">${label}（%）</div><div class="row" style="grid-template-columns:repeat(5,1fr)">
   ${[1,2,3].map(i=>`<div><label class="f">${i}ヵ月目</label><input inputmode="decimal" data-n="${k}${i}" value="${esc(n[k+i])}"></div>`).join('')}
+  <div><label class="f">3ヵ月平均</label><input class="auto" id="avg_${k}" readonly tabindex="-1" value="${rateAvg(n,k)??''}" placeholder="自動"></div>
   <div><label class="f">店舗平均</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div></div>
   <div id="rv_${k}">${rateVerdict(n,k)}</div></div>`;}
 function rateStore(n,k){const v=parseFloat(String(n[k+'_store']??'').replace('%',''));return isNaN(v)?null:v;}
@@ -492,7 +493,7 @@ function numJudge(n){
   return r.every(Boolean)?'○':'×';
 }
 function numJudgeHtml(n){const j=numJudge(n);
-  return `<div class="nj ${j==='○'?'ok':j==='×'?'ng':''}" id="nj">判定（自動）：<b>${j||'－'}</b>${j?'':'<span>　チェックイン率・フィルイン率の3ヵ月分と店舗平均を入れると自動で判定されます</span>'}</div>`;}
+  return `<div class="nj ${j==='○'?'ok':j==='×'?'ng':''}" id="nj">判定（自動）：<b>${j||'－'}</b>${j?'':''}</div>`;}
 function numHtml(n){
   return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、どちらも店舗平均を上回っている</div>
   <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。3ヵ月分を入れると、足して3で割った平均が自動で出て、店舗平均を上回っているかが自動で判定されます。</details>
@@ -525,7 +526,7 @@ function bind(){
 }
 let hrTimer=null;
 function bindHr(){
-  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);});
+  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);const a=document.getElementById('avg_'+k);if(a)a.value=rateAvg(cur.numbers,k)??'';});
     cur.numbers.judge=numJudge(cur.numbers);document.getElementById('nj').outerHTML=numJudgeHtml(cur.numbers);refresh();hrQueue();});
 }
 function hrQueue(){document.getElementById('sv').textContent='保存中…';clearTimeout(hrTimer);hrTimer=setTimeout(hrFlush,700);}
