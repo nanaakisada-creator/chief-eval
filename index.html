@@ -297,7 +297,7 @@ function renderGuide(){
    <tr><td class="gm">×</td><td>見られた回がすべて×<br><span class="gs">例：××××／××－×</span></td></tr>
    <tr><td class="gm">－</td><td>見られた回が1回以下 → 追加で訪店して確認する<br><span class="gs">例：－－○－／－－－－</span></td></tr></table>
    <div class="gex"><b>記入例（①の4）</b>　1回目○・2回目×・3回目○・4回目○ → 判定「△」<br>根拠メモ：11/12 14時 ダストが残ったまま次のお客様を案内した</div>`;
-  const rules=`<div class="gh">訪店の組み方</div><div class="gown">※自店舗のパートナーの場合は、訪店ではなく1ヵ月間で日にちを決め、その日の行動をチェックする。チェックする日は本人に伝えない（4日以上）</div><ul><li>1ヵ月以内に${N}回以上訪店する</li><li>うち1回以上は、事前に知らせない訪店にする</li><li>うち1回以上は、忙しい時間帯（土日・夕方など）に訪店する</li></ul>
+  const rules=`<div class="gh">訪店の組み方</div><div class="gown">※自店舗のパートナーの場合は、訪店ではなく1ヵ月間で日にちを決め、その日の行動をチェックする。チェックする日は本人に伝えない（4日以上）</div><ul><li>1ヵ月以内に${N}回以上訪店する</li><li>事前に知らせない訪店は<b>月に1回のみ</b>。その日は<b>入客なし</b>で、<b>面談対応をメイン</b>とした訪店日にする</li><li>うち1回以上は、忙しい時間帯（土日・夕方など）に訪店する</li></ul>
    <div class="gh">1回の訪店での見方</div><ul><li>入店直後：声をかける前にデスク周り・店内を見る（①）</li><li>営業中：接客・予約の合間・パートナー同士のやり取り（①②③）</li><li>営業後：片付け、パートナーへのヒアリング</li><li>チェック表と根拠メモは<b>その日のうち</b>に記入する</li></ul>
    <div class="gh">迷った時のルール</div><ul><li>店長や支援部が見ている時だけできている様子がある → その回は×にして、根拠メモに書く</li><li>お客様対応で手が離せない・突発的なトラブル対応中だった → その場面は数えない（－）</li><li>自分の観察とパートナーの声が食い違う → 判定は保留（－扱い）にして、次回その項目を重点的に見る（アプリの「保留」にチェック）</li><li>前回から大きく改善した場合も、判定は${N}回分の事実でつける（気持ちで○にしない）</li></ul>
    <div class="gh">パートナーへのヒアリング</div><ul><li>${N}回の訪店のうち<b>1回以上</b>行う（${N}回目までに必ず）</li><li>本人がいない場で、<b>2名以上</b>に1人ずつ聞く</li><li>ヒアリングで判定する項目（②7、③3・③4）は、2名以上から聞けていれば、見られた回が1回でも判定してよい（アプリの「ヒアリング済み」にチェック）</li><li>「良い？悪い？」ではなく、場面を聞く<br>例：「忙しい時、〇〇さんってどんな感じ？」「最近〇〇さんに相談したことある？」</li><li>誰が何を言ったかは本人に伝えない</li></ul>
@@ -491,7 +491,7 @@ function renderSheet(){
     <div><label class="f">記入者</label><input data-f="evaluator" value="${esc(cur.evaluator)}"></div>
     <div><label class="f">評価期間・名前（例：2026年12月）</label><input data-f="period" value="${esc(cur.period)}" placeholder="空欄なら「〇枚目」"></div>
   </div>
-  <label class="f" style="margin-top:10px">訪店日・チェック日（1ヵ月以内に${N}回以上。うち1回以上は事前に知らせない訪店、1回以上は忙しい時間帯）<br>※自店舗のパートナーは、1ヵ月間で日にちを決めて行動をチェックし、その日付を入れる（チェックする日は本人に伝えない）</label>
+  <label class="f" style="margin-top:10px">訪店日・チェック日（1ヵ月以内に${N}回以上。事前に知らせない訪店は月1回のみ・入客なしで面談対応メイン。1回以上は忙しい時間帯）<br>※自店舗のパートナーは、1ヵ月間で日にちを決めて行動をチェックし、その日付を入れる（チェックする日は本人に伝えない）</label>
   <div class="grid">${cur.visit_dates.map((v,i)=>`<div><label class="f">${i+1}回目</label><input type="date" data-v="${i}" value="${esc(v)}"></div>`).join('')}</div>
   <div class="vs" id="vs">${(()=>{const v=visitStatus(cur);return `<span class="${v.cls}">${v.txt}</span>`;})()}</div>
   <label class="sw"><input type="checkbox" id="hear" ${cur.hearing_done?'checked':''}>パートナー2名以上へのヒアリング済み</label>
