@@ -491,16 +491,16 @@ function rateBlock(n,k,label){const fi=k==='fi';return `<div class="rb"><div cla
   ${fi?'':`<div><label class="f">基準値</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div>`}</div>
   <div id="rv_${k}">${rateVerdict(n,k)}</div></div>`;}
 function numJudge(n){
-  const r=['ci','fi'].map(k=>ratePass(n,k));
+  const r=['fi'].map(k=>ratePass(n,k));
   if(r.includes(null))return '';
   return r.every(Boolean)?'○':'×';
 }
 function numJudgeHtml(n){const j=numJudge(n);
   return `<div class="nj ${j==='○'?'ok':j==='×'?'ng':''}" id="nj">判定（自動）：<b>${j||'－'}</b>${j?'':''}</div>`;}
 function numHtml(n){
-  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率の3ヵ月平均が基準値を上回っている／フィルイン率の3ヵ月平均が50%以上</div>
-  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。3ヵ月分を入れると、足して3で割った平均が自動で出ます。チェックイン率は基準値を上回っているか、フィルイン率は50%以上かが自動で判定され、両方満たせば○。</details>
-  ${rateBlock(n,'ci','チェックイン率')}${rateBlock(n,'fi','フィルイン率')}
+  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：フィルイン率の3ヵ月平均が50%以上</div>
+  <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。3ヵ月分を入れると、足して3で割った平均が自動で出て、50%以上なら○、50%未満なら×と自動で判定されます。</details>
+  ${rateBlock(n,'fi','フィルイン率')}
   ${numJudgeHtml(n)}</div>`;
 }
 function refresh(){
