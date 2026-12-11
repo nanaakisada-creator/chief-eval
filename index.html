@@ -116,6 +116,13 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .sch td{font-size:13px}.smo{width:76px;font-weight:700;color:var(--pk);white-space:nowrap}
 .gown{background:#fff6e5;border-radius:8px;padding:6px 9px;margin:2px 0 4px;font-size:13px;font-weight:700;color:#9a6a12}
 .fs input.auto,.fs input.auto:disabled{background:#eef6f2;color:var(--ok);font-weight:700;border-style:dashed}
+.stg{font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:#f1eef0;color:var(--mu);vertical-align:middle}
+.stg.s-pick,.stg.s-prep{background:#fff6e5;color:#9a6a12}.stg.s-check{background:var(--pk);color:#fff}.stg.s-raised,.stg.s-trial,.stg.s-test{background:#efeafa;color:#6c5aa8}.stg.s-promo{background:#e5f4ee;color:var(--ok)}
+.vs{margin-top:8px;font-size:13px}.vs span{display:inline-block;border-radius:8px;padding:4px 10px;background:var(--pk2);color:var(--pk);font-weight:700}.vs .ok{background:#e5f4ee;color:var(--ok)}.vs .ng{background:#fbeceb;color:var(--ng)}
+.prepbox{border-color:#f0d9a8;background:#fffbf2}.prepbox>b{color:#9a6a12}
+.prepv{margin-top:10px;background:#fffbf2;border-radius:8px;padding:8px 10px;font-size:13px}.prepv b{color:#9a6a12}
+.ptag{display:inline-block;font-size:10px;font-weight:700;background:#f5b942;color:#fff;border-radius:8px;padding:0 6px;margin-right:4px;vertical-align:middle}
+.pv{font-size:12px;color:var(--mu);margin-top:4px}.pv.up{color:var(--ok);font-weight:700}.pv.down{color:var(--ng);font-weight:700}
 .nj{margin-top:10px;border-radius:8px;padding:8px 10px;background:#f6f4f5;color:var(--mu);font-size:13px}.nj b{font-size:18px;margin-left:2px}.nj span{font-size:11px}.nj.ok{background:#e5f4ee;color:var(--ok)}.nj.ng{background:#fbeceb;color:var(--ng)}
 .rv{display:block;font-size:12px;font-weight:700;margin-top:4px;border-radius:6px;padding:4px 8px}.rv.ok{background:#e5f4ee;color:var(--ok)}.rv.ng{background:#fbeceb;color:var(--ng)}.rv.mu{background:#f6f4f5;color:var(--mu);font-weight:400}
 .err{background:#fbeceb;color:var(--ng);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
@@ -314,6 +321,25 @@ const sched=`<div class="gintro">昇格は年2回（<b>6月・12月</b>）。チ
   bindHrTabs();
 }
 const keyOf=d=>d.candidate_key||d.id;
+const STAGES=[['pick','ピックアップ'],['prep','準備期間'],['check','チェック中'],['raised','候補者に挙げた'],['trial','トライアル中'],['test','テスト・面接'],['promo','昇格'],['stop','見送り']];
+const stageName=k=>(STAGES.find(x=>x[0]===k)||[,'未設定'])[1];
+let stageF='';
+function prevSheet(d){
+  const k=keyOf(d);
+  return list.filter(x=>keyOf(x)===k&&x.id!==d.id&&String(x.created_at)<String(d.created_at)).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
+}
+function visitStatus(d){
+  const done=(d.visit_dates||[]).filter(Boolean).length, left=Math.max(0,N-done);
+  const now=new Date(), m=now.getMonth()+1, last=new Date(now.getFullYear(),m,0).getDate(), daysLeft=last-now.getDate();
+  if(left===0) return {cls:'ok',txt:`${N}回の評価ができました`};
+  if(m===5||m===11){
+    const carry=m===5?'6月':'12月';
+    if(daysLeft<left*3) return {cls:'ng',txt:`チェック期間：あと${left}回・今月残り${daysLeft}日。${N}回に届かない場合は${carry}に持ち越し`};
+    return {cls:'',txt:`チェック期間：あと${left}回・今月残り${daysLeft}日`};
+  }
+  if(m===6||m===12) return {cls:'ng',txt:`持ち越し期間：あと${left}回・今月残り${daysLeft}日`};
+  return {cls:'',txt:`あと${left}回（チェックは${N}回以上）`};
+}
 function groups(){
   const m=new Map();
   list.forEach(d=>{const k=keyOf(d);if(!m.has(k))m.set(k,[]);m.get(k).push(d);});
@@ -325,16 +351,17 @@ const chipsOf=d=>SECS.map(s=>{const c=secSummary(d,s);return `<span class="chip 
 function renderList(){
   cur=null;candKey=null;topHeader();
   const owners=[...new Map(list.map(d=>[d.owner_id,(d.owner_store?d.owner_store+'　':'')+(d.owner_name||'')])).entries()];
-  const gs=groups().filter(g=>(filter==='all'||(filter==='hr'?g.sheets.some(d=>d.shared_to_hr):g.sheets.some(d=>result(d).ok)))&&(!ownerF||g.latest.owner_id===ownerF));
+  const gs=groups().filter(g=>(!stageF||(stageF==='none'?!g.latest.stage:g.latest.stage===stageF))&&(filter==='all'||(filter==='hr'?g.sheets.some(d=>d.shared_to_hr):g.sheets.some(d=>result(d).ok)))&&(!ownerF||g.latest.owner_id===ownerF));
   app.innerHTML=`${hrTabs()}
     ${nowBanner()}
     <div class="tabs">
     <button data-f="all" class="${filter==='all'?'on':''}">すべて</button>
     <button data-f="ok" class="${filter==='ok'?'on':''}">基準クリア</button>
     <button data-f="hr" class="${filter==='hr'?'on':''}">人事へ共有済み</button></div>
+    <select id="stageF" style="margin-bottom:8px"><option value="">すべての段階</option>${STAGES.map(([k,n])=>`<option value="${k}" ${stageF===k?'selected':''}>${n}（${groups().filter(g=>g.latest.stage===k).length}人）</option>`).join('')}<option value="none" ${stageF==='none'?'selected':''}>未設定</option></select>
     ${ro()&&owners.length>1?`<select id="ownerF" style="margin-bottom:12px"><option value="">すべての店長</option>${owners.map(([id,n])=>`<option value="${id}" ${id===ownerF?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}
     ${gs.length?gs.map(g=>{const d=g.latest,r=result(d),anyOk=g.sheets.some(x=>result(x).ok);return `<button class="item" data-k="${g.key}">
-      <div class="nm">${esc(d.candidate_name)} <span class="cnt">シート${g.sheets.length}枚</span></div>
+      <div class="nm">${esc(d.candidate_name)} <span class="stg s-${d.stage||'none'}">${stageName(d.stage)}</span> <span class="cnt">シート${g.sheets.length}枚</span></div>
       <div class="meta">${esc(d.store||'店舗未入力')}　記入者：${esc(d.evaluator||d.owner_name||'－')}</div>
       <div class="meta">最新：${esc(sheetLabel(d,g.sheets))}（訪店 ${(d.visit_dates||[]).filter(Boolean).length}/${N}回）</div>
       <div class="chips">${chipsOf(d)}
@@ -343,6 +370,7 @@ function renderList(){
   bindHrTabs();
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderList();});
   const of=document.getElementById('ownerF');if(of)of.onchange=()=>{ownerF=of.value;renderList();};
+  document.getElementById('stageF').onchange=e=>{stageF=e.target.value;renderList();};
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>renderCandidate(b.dataset.k));
   const add=document.getElementById('add');if(add)add.onclick=addNew;
 }
@@ -351,17 +379,24 @@ function renderCandidate(k){
   const g=groups().find(x=>x.key===k);if(!g){renderList();return;}
   hdr.innerHTML=`<button class="bt" id="back">‹ 一覧</button><h1>${esc(g.latest.candidate_name)}</h1>`;
   document.getElementById('back').onclick=()=>renderList();
-  app.innerHTML=`<div class="legend">${esc(g.latest.store||'')}　記入者：${esc(g.latest.evaluator||g.latest.owner_name||'－')}<br>評価シートは新しい順に並んでいます。再評価する時は「新しいシートを作る」を押してください（前のシートはそのまま残ります）。</div>
+  app.innerHTML=`<div class="box"><label class="f">今の段階</label><select id="stage">${[['','未設定'],...STAGES].map(([k,n])=>`<option value="${k}" ${(g.latest.stage||'')===k?'selected':''}>${n}</option>`).join('')}</select>
+    ${(g.latest.memos||{}).prep_issue?`<div class="prepv"><b>準備期間に伝えた課題</b>${(g.latest.memos.prep_date?`（${esc(g.latest.memos.prep_date)}）`:'')}<br>${esc(g.latest.memos.prep_issue)}</div>`:''}</div>
+    <div class="legend">${esc(g.latest.store||'')}　記入者：${esc(g.latest.evaluator||g.latest.owner_name||'－')}<br>評価シートは新しい順に並んでいます。再評価する時は「新しいシートを作る」を押してください（前のシートはそのまま残ります）。</div>
     ${g.sheets.map(d=>{const r=result(d);return `<button class="item" data-id="${d.id}">
       <div class="nm" style="font-size:15px">${esc(sheetLabel(d,g.sheets))}</div>
-      <div class="meta">作成 ${String(d.created_at).slice(0,10).replace(/-/g,'/')}　訪店 ${(d.visit_dates||[]).filter(Boolean).length}/${N}回</div>
+      <div class="meta">作成 ${String(d.created_at).slice(0,10).replace(/-/g,'/')}　訪店 ${(d.visit_dates||[]).filter(Boolean).length}/${N}回${(()=>{const p=prevSheet(d);if(!p)return '';const c=diffCount(d,p);return c.up||c.down?`　前回から <span style="color:var(--ok)">↑${c.up}</span> <span style="color:var(--ng)">↓${c.down}</span>`:'';})()}</div>
       <div class="chips">${chipsOf(d)}<span class="chip ${r.ok?'ok':'mu'}">${r.ok?'基準クリア':'基準未達'}</span>${d.shared_to_hr?'<span class="chip">人事共有済</span>':''}</div></button>`}).join('')}
     ${ro()?'':'<button class="bp fab" id="addsheet">＋ 新しいシートを作る</button>'}`;
   app.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openSheet(list.find(x=>x.id===b.dataset.id)));
+  document.getElementById('stage').onchange=async e=>{const v=e.target.value||null;
+    try{await rpc('eval_set_stage',{p_key:k,p_stage:v});list.filter(x=>keyOf(x)===k).forEach(x=>x.stage=v);}catch(err){alert('変更できませんでした：'+err.message);renderCandidate(k);}};
   const as=document.getElementById('addsheet');
   if(as)as.onclick=async()=>{
     if(!confirm(`${g.latest.candidate_name}さんの新しい評価シートを作ります。よろしいですか？`))return;
-    try{const d=await rpc('eval_create',{p_name:null,p_from:g.latest.id});list.unshift(d);openSheet(d);}catch(e){alert('作成に失敗しました：'+e.message);}};
+    try{const d=await rpc('eval_create',{p_name:null,p_from:g.latest.id});
+      const pm=g.latest.memos||{};if(pm.prep_issue||pm.prep_date||(pm.prep_items||[]).length){d.memos={prep_issue:pm.prep_issue||'',prep_date:pm.prep_date||'',prep_items:pm.prep_items||[]};
+        try{await rpc('eval_save',{p_id:d.id,p_data:{candidate_name:d.candidate_name,store:d.store,evaluator:d.evaluator,period:d.period,memos:d.memos}});}catch(e){}}
+      d.stage=g.latest.stage;list.unshift(d);openSheet(d);}catch(e){alert('作成に失敗しました：'+e.message);}};
   window.scrollTo(0,0);
 }
 async function addNew(){
@@ -427,6 +462,19 @@ function markCell(key,i){
   const v=(cur.marks[key]||[])[i]||'';
   return `<button class="mk ${v==='○'?'o':v==='×'?'x':v==='－'?'d':''}" data-k="${key}" data-i="${i}" ${ro()?'disabled':''}><small>${i+1}回目</small>${v||'&nbsp;'}</button>`;
 }
+const JRANK={'○':3,'△':2,'×':1};
+function prevTag(key){
+  const p=cur&&prevSheet(cur);if(!p)return '';
+  const a=judge(p,key),b=judge(cur,key),pa=a==='H'?'保留':a;if(a==='－')return '';
+  const cls=JRANK[a]&&JRANK[b]?(JRANK[b]>JRANK[a]?'up':JRANK[b]<JRANK[a]?'down':''):'';
+  return `<div class="pv ${cls}">前回（${esc(p.period||'前のシート')}）：${pa}${cls==='up'?'　→ よくなった':cls==='down'?'　→ 下がった':''}</div>`;
+}
+function diffCount(d,p){let up=0,down=0;SECS.forEach(s=>keysOf(s).forEach(k=>{const a=JRANK[judge(p,k)],b=JRANK[judge(d,k)];if(a&&b){if(b>a)up++;else if(b<a)down++;}}));return {up,down};}
+function prepSummary(d){
+  const it=(d.memos&&d.memos.prep_items)||[];if(!it.length)return '';
+  const ok=it.filter(k=>judge(d,k)==='○').length;
+  return `準備期間に伝えた課題：${it.length}項目中 <b>${ok}項目が○</b>`;
+}
 function judgeCell(key){
   const j=judge(cur,key);
   return `<div class="jd ${j==='×'?'x':''} ${j==='H'?'h':''}" id="j_${key}"><small>判定</small>${j==='H'?'保留':j}</div>`;
@@ -445,7 +493,13 @@ function renderSheet(){
   </div>
   <label class="f" style="margin-top:10px">訪店日・チェック日（1ヵ月以内に${N}回以上。うち1回以上は事前に知らせない訪店、1回以上は忙しい時間帯）<br>※自店舗のパートナーは、1ヵ月間で日にちを決めて行動をチェックし、その日付を入れる（チェックする日は本人に伝えない）</label>
   <div class="grid">${cur.visit_dates.map((v,i)=>`<div><label class="f">${i+1}回目</label><input type="date" data-v="${i}" value="${esc(v)}"></div>`).join('')}</div>
+  <div class="vs" id="vs">${(()=>{const v=visitStatus(cur);return `<span class="${v.cls}">${v.txt}</span>`;})()}</div>
   <label class="sw"><input type="checkbox" id="hear" ${cur.hearing_done?'checked':''}>パートナー2名以上へのヒアリング済み</label>
+  </div>
+  <div class="box prepbox"><b>準備期間（4月・10月）の記録</b><div class="gs" style="margin:2px 0 8px">本人に自覚してもらった課題を残しておきます。下の各項目で「準備期間に伝えた課題」にチェックを入れると、チェック期間の結果と見比べられます。</div>
+    <div class="grid"><div><label class="f">伝えた日</label><input type="date" data-m="prep_date" value="${esc(cur.memos.prep_date)}"></div><div></div></div>
+    <label class="f" style="margin-top:8px">伝えた課題・本人の反応</label><textarea data-m="prep_issue" placeholder="例：施術後のダスト払いが抜けることが多い。本人も『忙しいと忘れる』と自覚">${esc(cur.memos.prep_issue)}</textarea>
+    <div class="gs" id="prepsum" style="margin-top:6px">${prepSummary(cur)}</div>
   </div>
 
   ${ro()?'':`<div class="legend"><b>各回</b>　タップで ○ → × → －（見る場面なし）→ 空欄 と切り替わります。<br><b>判定</b>は自動で付きます：見られた回がすべて○なら○／○と×があれば△／すべて×なら×／見られた回が1回以下なら－（ヒアリング済みなら②7・③3・③4は1回でも判定）。</div>`}
@@ -455,10 +509,12 @@ function renderSheet(){
   ${SECS.map(s=>{const c=secSummary(cur,s);return `<div class="sec ${s.cls}"><div class="hd"><span>${s.title}</span><span class="sum" id="sum_${s.k}">○${c['○']} △${c['△']} ×${c['×']} －${c['－']}</span></div><div class="bd">
     <div class="axis"><b>見る軸：</b>${s.axis}</div>
     ${s.groups.map(g=>g.num?numHtml(n):`${g.label?`<div class="sub">${g.label}</div>`:''}${g.items.map(it=>{const key=s.k+'_'+it[0];return `<div class="q">
-      <div class="t"><b>${it[0]}</b>${it[1]}</div>
+      <div class="t"><b>${it[0]}</b>${(cur.memos.prep_items||[]).includes(key)?'<span class="ptag">課題</span>':''}${it[1]}</div>
       <details><summary>目安を見る</summary>○の目安：${it[2]}${it[3]?`<br><span class="ngx">×になる例：</span>${it[3]}`:''}</details>
       <div class="marks">${[...Array(N)].map((_,i)=>markCell(key,i)).join('')}${judgeCell(key)}</div>
+      <div id="pv_${key}">${prevTag(key)}</div>
       <label class="hold"><input type="checkbox" data-h="${key}" ${cur.holds[key]?'checked':''}>保留（自分の観察とパートナーの声が食い違う）</label>
+      <label class="hold"><input type="checkbox" data-p="${key}" ${(cur.memos.prep_items||[]).includes(key)?'checked':''}>準備期間に伝えた課題</label>
     </div>`}).join('')}`).join('')}
     <div class="scene">見る場面：${s.scene}</div>
     <div class="tip">${s.tip}</div>
@@ -505,7 +561,8 @@ function numHtml(n){
 }
 function refresh(){
   SECS.forEach(s=>{const c=secSummary(cur,s);document.getElementById('sum_'+s.k).textContent=`○${c['○']} △${c['△']} ×${c['×']} －${c['－']}`;
-    keysOf(s).forEach(k=>{document.getElementById('j_'+k).outerHTML=judgeCell(k);});});
+    keysOf(s).forEach(k=>{document.getElementById('j_'+k).outerHTML=judgeCell(k);const pv=document.getElementById('pv_'+k);if(pv)pv.innerHTML=prevTag(k);});});
+  const ps=document.getElementById('prepsum');if(ps)ps.innerHTML=prepSummary(cur);
   const r=result(cur),el=document.getElementById('res');el.className='res '+(r.ok?'ok':'ng');el.innerHTML=resHtml(r);
 }
 const CYCLE=['','○','×','－'];
@@ -517,7 +574,10 @@ function bind(){
     refresh();queue();});
   app.querySelectorAll('[data-h]').forEach(c=>c.onchange=()=>{c.checked?cur.holds[c.dataset.h]=true:delete cur.holds[c.dataset.h];refresh();queue();});
   app.querySelectorAll('[data-f]').forEach(i=>i.oninput=()=>{cur[i.dataset.f]=i.value;queue();});
-  app.querySelectorAll('[data-v]').forEach(i=>i.onchange=()=>{cur.visit_dates[+i.dataset.v]=i.value;queue();});
+  app.querySelectorAll('[data-v]').forEach(i=>i.onchange=()=>{cur.visit_dates[+i.dataset.v]=i.value;const v=visitStatus(cur);document.getElementById('vs').innerHTML=`<span class="${v.cls}">${v.txt}</span>`;queue();});
+  app.querySelectorAll('[data-p]').forEach(c=>c.onchange=()=>{const a=new Set(cur.memos.prep_items||[]);c.checked?a.add(c.dataset.p):a.delete(c.dataset.p);cur.memos.prep_items=[...a];
+    const t=c.closest('.q').querySelector('.t');const tag=t.querySelector('.ptag');if(c.checked&&!tag)t.querySelector('b').insertAdjacentHTML('afterend','<span class="ptag">課題</span>');if(!c.checked&&tag)tag.remove();
+    refresh();queue();});
   app.querySelectorAll('[data-m]').forEach(i=>i.oninput=()=>{cur.memos[i.dataset.m]=i.value;queue();});
 
   document.getElementById('hear').onchange=e=>{cur.hearing_done=e.target.checked;refresh();queue();};
