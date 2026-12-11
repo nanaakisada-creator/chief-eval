@@ -73,6 +73,10 @@ label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
 .t{--c:var(--tl);--b:var(--tlb)}.o{--c:var(--or);--b:var(--orb)}.p{--c:var(--pu);--b:var(--pub)}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));box-shadow:0 4px 14px rgba(217,102,138,.35);border-radius:28px;padding:14px 20px}
 .fs{border:0;margin:0;padding:0;min-width:0}
+.fs .mk:disabled,.fs .seg button:disabled{opacity:1;cursor:default}
+.fs input:disabled,.fs textarea:disabled{background:#faf8f9;color:var(--tx)}
+.hrf{background:#f4f1fb;border-radius:10px;padding:10px!important;margin:6px 0}
+.hrlabel{display:inline-block;background:#6c5aa8;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:1px 9px;margin-bottom:4px}
 .fs:disabled .mk,.fs:disabled .seg button{opacity:1;cursor:default}
 .fs:disabled input,.fs:disabled textarea{background:#faf8f9;color:var(--tx)}
 .login{max-width:420px;margin:30px auto}
@@ -412,8 +416,8 @@ function openSheet(d){
   cur=JSON.parse(JSON.stringify(d));
   ['marks','holds','numbers','memos'].forEach(k=>cur[k]=cur[k]||{});
   cur.visit_dates=cur.visit_dates||Array(N).fill('');
-  hdr.innerHTML=`<button class="bt" id="back">‹ 一覧</button><h1>${esc(cur.candidate_name)}</h1><span class="save" id="sv">${ro()?'閲覧のみ':'保存済み'}</span>`;
-  document.getElementById('back').onclick=async()=>{const k=keyOf(cur);await flush();notifyHr();await reloadData();renderCandidate(k);};
+  hdr.innerHTML=`<button class="bt" id="back">‹ 一覧</button><h1>${esc(cur.candidate_name)}</h1><span class="save" id="sv">${ro()?'人事記入欄のみ編集可':'保存済み'}</span>`;
+  document.getElementById('back').onclick=async()=>{const k=keyOf(cur);await flush();await hrFlush();notifyHr();await reloadData();renderCandidate(k);};
   renderSheet(); window.scrollTo(0,0);
 }
 function markCell(key,i){
@@ -428,8 +432,8 @@ function renderSheet(){
   const r=result(cur);
   const n=cur.numbers;
   app.innerHTML=`
-  ${ro()?`<div class="legend">人事用の閲覧画面です。記入・変更は担当の2級店長が行います。　担当：${esc(cur.owner_store||'')} ${esc(cur.owner_name||'')}</div>`:''}
-  <fieldset ${ro()?'disabled':''} class="fs">
+  ${ro()?`<div class="legend">人事用の画面です。「※人事記入欄」（②6 数字で確認）は人事が記入します。それ以外の記入・変更は担当の2級店長が行います。　担当：${esc(cur.owner_store||'')} ${esc(cur.owner_name||'')}</div>`:''}
+  <div class="fs">
   <div class="box"><div class="grid">
     <div><label class="f">候補者名</label><input data-f="candidate_name" value="${esc(cur.candidate_name)}"></div>
     <div><label class="f">店舗</label><input data-f="store" value="${esc(cur.store)}"></div>
@@ -462,8 +466,9 @@ function renderSheet(){
   <div class="box">
     <label class="sw"><input type="checkbox" id="hr" ${cur.shared_to_hr?'checked':''}>人事へ共有済み</label>
     ${ro()?'':'<button class="danger" id="del">このシートを削除</button>'}
-  </div></fieldset>`;
-  if(!ro()) bind();
+  </div></div>`;
+  app.querySelectorAll('input,textarea,button.mk,.seg button').forEach(el=>{const inHr=!!el.closest('.hrf');if(ro()?!inHr:inHr)el.disabled=true;});
+  if(ro()) bindHr(); else bind();
 }
 function resHtml(r){
   return r.ok?'候補者に挙げる基準をクリアしています<small>3分野で×が0・△は各分野1つまで・－が0、②6も○</small>'
@@ -479,7 +484,7 @@ function rateBlock(n,k,label){return `<div class="rb"><div class="sub" style="ma
   <div><label class="f">店舗平均</label><input inputmode="decimal" data-n="${k}_store" value="${esc(n[k+'_store'])}"></div></div>
   <div id="rv_${k}">${rateVerdict(n,k)}</div></div>`;}
 function numHtml(n){
-  return `<div class="q num"><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、店舗平均を上回っている／口コミ・アンケートに本人への良いコメントがあり、本人に原因がある悪いコメントがない</div>
+  return `<div class="q num hrf"><div class="hrlabel">※人事記入欄</div><div class="t"><b>6</b>数字で確認（直近3ヵ月）：チェックイン率・フィルイン率の3ヵ月平均が、店舗平均を上回っている／口コミ・アンケートに本人への良いコメントがあり、本人に原因がある悪いコメントがない</div>
   <details><summary>目安を見る</summary>訪店ごとではなく1回確認すればよい。チェックイン率・フィルイン率は3ヵ月分を足して3で割って平均を出し、人事から受け取る店舗平均を上回っているかを見る。悪いコメントは件数でなく内容で判断し、本人の言葉遣い・態度・施術への不満なら×、待ち時間・設備・料金など本人以外が原因のものは含めない。</details>
   ${rateBlock(n,'ci','チェックイン率')}${rateBlock(n,'fi','フィルイン率')}
   <div class="row" style="grid-template-columns:1fr 1fr">
@@ -504,15 +509,26 @@ function bind(){
   app.querySelectorAll('[data-f]').forEach(i=>i.oninput=()=>{cur[i.dataset.f]=i.value;queue();});
   app.querySelectorAll('[data-v]').forEach(i=>i.onchange=()=>{cur.visit_dates[+i.dataset.v]=i.value;queue();});
   app.querySelectorAll('[data-m]').forEach(i=>i.oninput=()=>{cur.memos[i.dataset.m]=i.value;queue();});
-  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);});queue();});
-  app.querySelectorAll('[data-nj]').forEach(b=>b.onclick=()=>{cur.numbers.judge=cur.numbers.judge===b.dataset.nj?'':b.dataset.nj;
-    app.querySelectorAll('[data-nj]').forEach(x=>x.classList.toggle('on',x.dataset.nj===cur.numbers.judge));refresh();queue();});
+
   document.getElementById('hear').onchange=e=>{cur.hearing_done=e.target.checked;refresh();queue();};
   document.getElementById('hr').onchange=e=>{cur.shared_to_hr=e.target.checked;queue();};
   document.getElementById('del').onclick=async()=>{
     if(!confirm(`${cur.candidate_name}さんのこのシート（${cur.period||'この1枚'}）を削除します。元に戻せません。よろしいですか？`))return;
     clearTimeout(saveTimer);saveTimer=null;
     try{const k=keyOf(cur);await rpc('eval_delete',{p_id:cur.id});await reloadData();groups().some(g=>g.key===k)?renderCandidate(k):renderList();}catch(e){alert('削除に失敗しました：'+e.message);}};
+}
+let hrTimer=null;
+function bindHr(){
+  app.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{cur.numbers[i.dataset.n]=i.value;['ci','fi'].forEach(k=>{const e=document.getElementById('rv_'+k);if(e)e.innerHTML=rateVerdict(cur.numbers,k);});hrQueue();});
+  app.querySelectorAll('[data-nj]').forEach(b=>b.onclick=()=>{cur.numbers.judge=cur.numbers.judge===b.dataset.nj?'':b.dataset.nj;
+    app.querySelectorAll('[data-nj]').forEach(x=>x.classList.toggle('on',x.dataset.nj===cur.numbers.judge));refresh();hrQueue();});
+}
+function hrQueue(){document.getElementById('sv').textContent='保存中…';clearTimeout(hrTimer);hrTimer=setTimeout(hrFlush,700);}
+async function hrFlush(){
+  if(!cur||!hrTimer)return;clearTimeout(hrTimer);hrTimer=null;
+  let err=null;try{await rpc('eval_save_numbers',{p_id:cur.id,p_numbers:cur.numbers});const d=list.find(x=>x.id===cur.id);if(d)d.numbers=JSON.parse(JSON.stringify(cur.numbers));}catch(e){err=e;}
+  const sv=document.getElementById('sv');if(sv)sv.textContent=err?'保存できませんでした':'保存済み';
+  if(err)alert('保存に失敗しました：'+err.message);
 }
 function queue(){if(ro())return;if(cur)cur._dirty=true;document.getElementById('sv').textContent='保存中…';clearTimeout(saveTimer);saveTimer=setTimeout(flush,700);}
 function notifySummary(d){
@@ -528,7 +544,7 @@ function notifyHr(){
 async function flush(){
   if(!cur||!saveTimer||ro())return;clearTimeout(saveTimer);saveTimer=null;
   const p={period:cur.period,candidate_name:cur.candidate_name,store:cur.store,evaluator:cur.evaluator,visit_dates:cur.visit_dates,marks:cur.marks,holds:cur.holds,
-    hearing_done:cur.hearing_done,numbers:cur.numbers,memos:cur.memos,shared_to_hr:cur.shared_to_hr};
+    hearing_done:cur.hearing_done,memos:cur.memos,shared_to_hr:cur.shared_to_hr};
   let err=null;try{await rpc('eval_save',{p_id:cur.id,p_data:p});}catch(e){err=e;}
   const sv=document.getElementById('sv');if(sv)sv.textContent=err?'保存できませんでした':'保存済み';
   if(err)alert('保存に失敗しました：'+err.message);
